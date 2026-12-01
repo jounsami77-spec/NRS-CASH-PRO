@@ -1,0 +1,17 @@
+{
+  "name": "NRS CASH PRO - Private Test",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-24-bookworm",
+  "forwardPorts": [3001],
+  "portsAttributes": {
+    "3001": {
+      "label": "NRS CASH PRO Private Test",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    }
+  },
+  "containerEnv": {
+    "NODE_ENV": "development",
+    "DATA_DIR": "${containerWorkspaceFolder}/data"
+  },
+  "postCreateCommand": "npm run check"
+}
