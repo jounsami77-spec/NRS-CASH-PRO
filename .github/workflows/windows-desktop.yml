@@ -1,6 +1,9 @@
 name: N.R.S. CASH PRO Windows Desktop
 
 on:
+  push:
+    branches:
+      - windows-desktop-1.2.5
   workflow_dispatch:
 
 permissions:
