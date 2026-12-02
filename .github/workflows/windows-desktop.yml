@@ -1,0 +1,38 @@
+name: N.R.S. CASH PRO Windows Desktop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install desktop build dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Validate application source
+        run: npm run check
+
+      - name: Build Windows installer
+        run: npm run desktop:dist
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: NRS-CASH-PRO-Windows-1.2.5
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30

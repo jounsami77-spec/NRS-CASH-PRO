@@ -38,3 +38,7 @@ seed-specialty-catalogs.js
 /android/app/src/main/jniLibs/arm64-v8a/libnode.so
 /android/app/src/main/cpp/include/
 /android/app/release-key.jks
+
+# Windows desktop build output
+/release/
+/dist/

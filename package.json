@@ -3,12 +3,56 @@
   "version": "2.0.0",
   "private": true,
   "description": "N.R.S. CASH PRO",
-  "main": "server.js",
+  "main": "electron/main.cjs",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check bootstrap.js && node --check public/sw.js"
+    "check": "node --check server.js && node --check bootstrap.js && node --check public/sw.js",
+    "desktop:dev": "electron .",
+    "desktop:dist": "electron-builder --win nsis --x64"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "dz.nrs.cashpro.desktop",
+    "productName": "N.R.S. CASH PRO",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "server.js",
+      "bootstrap.js",
+      "public/**/*",
+      "scripts/**/*",
+      "electron/main.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "NRS-CASH-PRO-Windows-1.2.5-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "N.R.S. CASH PRO"
+    },
+    "extraMetadata": {
+      "version": "1.2.5"
+    }
   }
 }

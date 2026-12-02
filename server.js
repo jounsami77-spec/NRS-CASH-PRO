@@ -1150,8 +1150,16 @@ const autoCloseTimer=setInterval(()=>{
 if(autoCloseTimer.unref) autoCloseTimer.unref();
 try { autoCloseDuePeriods(); } catch(e) { console.error('[auto-daily-close]',e.message); }
 
-server.listen(Number(process.env.PORT||3001),'0.0.0.0',()=>{
- console.log('N.R.S.-CASH.PRO: http://127.0.0.1:'+(process.env.PORT||3001));
- console.log('Admin panel: http://127.0.0.1:'+(process.env.PORT||3001)+'/admin');
- console.log('SQLite: '+path.join(DATA,'cashier.db'));
-});
+if (require.main === module) {
+ const PORT = Number(process.env.PORT || 3001);
+ const HOST = process.env.HOST || '0.0.0.0';
+ server.listen(PORT, HOST, () => {
+  const address = server.address();
+  const actualPort = address && address.port ? address.port : PORT;
+  console.log('N.R.S.-CASH.PRO: http://127.0.0.1:' + actualPort);
+  console.log('Admin panel: http://127.0.0.1:' + actualPort + '/admin');
+  console.log('SQLite: ' + path.join(DATA,'cashier.db'));
+ });
+} else {
+ module.exports = { server, db };
+}
