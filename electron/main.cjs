@@ -1,11 +1,64 @@
 'use strict';
 
-const { app, BrowserWindow, shell } = require('electron');
+const {
+  app, BrowserWindow, shell, dialog, clipboard, safeStorage
+} = require('electron');
 const path = require('node:path');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
 
 let backend = null;
 let mainWindow = null;
 let backendClosed = false;
+let pendingAdminPassword = null;
+
+function credentialFile() {
+  return path.join(
+    app.getPath('userData'),
+    '.nrs-first-admin-password.enc'
+  );
+}
+
+function generateAdminPassword() {
+  const alphabet =
+    'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const bytes = crypto.randomBytes(22);
+  return Array.from(bytes, value =>
+    alphabet[value % alphabet.length]
+  ).join('');
+}
+
+async function showFirstAdminCredentials() {
+  if (!pendingAdminPassword || !mainWindow) return;
+
+  const password = pendingAdminPassword;
+  const result = await dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'إعداد حساب المدير العام',
+    message:
+      'تم إنشاء حساب المدير العام لأول مرة.\n\n' +
+      'اسم المستخدم: admin\n\n' +
+      'كلمة المرور الأولية:\n' + password +
+      '\n\nانسخ كلمة المرور واحفظها في مكان آمن.',
+    buttons: ['نسخ كلمة المرور', 'لاحقاً'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true
+  });
+
+  if (result.response !== 0) return;
+
+  clipboard.writeText(password);
+  fs.unlinkSync(credentialFile());
+  pendingAdminPassword = null;
+
+  await dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'تم النسخ',
+    message: 'تم نسخ كلمة مرور المدير العام. احفظها في مكان آمن.',
+    buttons: ['موافق']
+  });
+}
 
 app.setName('N.R.S. CASH PRO');
 
@@ -32,7 +85,57 @@ if (!hasLock) {
     process.env.PORT = '0';
     process.env.HOST = '127.0.0.1';
 
-    // Load the existing application server after setting its private data path.
+    // Create or recover the first administrator credentials securely.
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+
+    if (!safeStorage.isEncryptionAvailable()) {
+      throw new Error('تعذر تفعيل حماية بيانات الدخول على هذا الجهاز.');
+    }
+
+    const savedCredential = credentialFile();
+    const hadPendingCredential = fs.existsSync(savedCredential);
+
+    let initialPassword = hadPendingCredential
+      ? safeStorage.decryptString(fs.readFileSync(savedCredential))
+      : generateAdminPassword();
+
+    if (!hadPendingCredential) {
+      fs.writeFileSync(
+        savedCredential,
+        safeStorage.encryptString(initialPassword),
+        { mode: 0o600 }
+      );
+    }
+
+    process.env.INITIAL_ADMIN_PASSWORD = initialPassword;
+    let bootstrapResult;
+
+    try {
+      bootstrapResult = require(path.join(__dirname, '..', 'bootstrap.js'));
+    } finally {
+      delete process.env.INITIAL_ADMIN_PASSWORD;
+    }
+
+    const adminCreatedMarker = path.join(
+      process.env.DATA_DIR,
+      '.nrs-initial-admin-created'
+    );
+
+    if (
+      bootstrapResult && bootstrapResult.created ||
+      hadPendingCredential && fs.existsSync(adminCreatedMarker)
+    ) {
+      pendingAdminPassword = initialPassword;
+    } else {
+      if (fs.existsSync(savedCredential)) {
+        fs.unlinkSync(savedCredential);
+      }
+      pendingAdminPassword = null;
+    }
+
+    initialPassword = null;
+
+    // Load the application server only after bootstrap completes.
     backend = require(path.join(__dirname, '..', 'server.js'));
 
     await new Promise((resolve, reject) => {
@@ -67,7 +170,12 @@ if (!hasLock) {
       }
     });
 
-    mainWindow.once('ready-to-show', () => mainWindow.show());
+    mainWindow.once('ready-to-show', () => {
+      mainWindow.show();
+      showFirstAdminCredentials().catch(error => {
+        console.error('First admin dialog failed:', error.message);
+      });
+    });
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
       if (url.startsWith('https://') || url.startsWith('http://')) {

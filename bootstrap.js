@@ -13,6 +13,8 @@ function hashPassword(password) {
   return salt + ':' + crypto.scryptSync(password, salt, 64).toString('hex');
 }
 
+let created = false;
+
 try {
   db.exec('PRAGMA foreign_keys=ON');
 
@@ -54,10 +56,18 @@ try {
       );
     }
 
+    // احفظ علامة الاسترداد قبل إنشاء الحساب لتفادي فقدان كلمة المرور عند الانقطاع.
+    fs.writeFileSync(
+      path.join(DATA, '.nrs-initial-admin-created'),
+      String(Date.now()),
+      { encoding: 'utf8', mode: 0o600 }
+    );
+
     db.prepare(`
       INSERT INTO users (store_id, username, password_hash, role, active)
       VALUES (NULL, 'admin', ?, 'super_admin', 1)
     `).run(hashPassword(password));
+    created = true;
 
     console.log('تم إنشاء حساب المدير العام الأول.');
     console.log('اسم المستخدم: admin');
@@ -67,3 +77,5 @@ try {
 } finally {
   db.close();
 }
+
+module.exports = { created };
