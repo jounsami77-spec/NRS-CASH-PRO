@@ -124,6 +124,39 @@ addColumn('sales','customer_name',"TEXT NOT NULL DEFAULT ''");
 addColumn('sales','customer_phone',"TEXT NOT NULL DEFAULT ''");
 addColumn('sales','status',"TEXT NOT NULL DEFAULT 'sold'");
 addColumn('sales','sync_uuid','TEXT');
+
+/* NRS_WINDOWS_DEBT_V1 */
+{
+ const hadPaid = columns('sales').includes('paid_amount');
+ const hadRemaining = columns('sales').includes('remaining_amount');
+ addColumn('sales','paid_amount','REAL NOT NULL DEFAULT 0');
+ addColumn('sales','remaining_amount','REAL NOT NULL DEFAULT 0');
+
+ // الفواتير القديمة تعتبر مدفوعة بالكامل؛ لا تتحول إلى ديون بعد التحديث.
+ if (!hadPaid) {
+  db.exec('UPDATE sales SET paid_amount=total');
+ }
+ if (!hadPaid || !hadRemaining) {
+  db.exec('UPDATE sales SET remaining_amount=MAX(0,ROUND(total-COALESCE(paid_amount,0),2))');
+ }
+}
+db.exec(`
+CREATE TABLE IF NOT EXISTS sale_payments (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ sale_id INTEGER NOT NULL,
+ store_id INTEGER NOT NULL,
+ payment_uuid TEXT NOT NULL UNIQUE,
+ amount REAL NOT NULL CHECK(amount > 0),
+ note TEXT NOT NULL DEFAULT '',
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_sale_payments_sale
+ ON sale_payments(store_id,sale_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_sales_debts
+ ON sales(store_id,remaining_amount,created_at);
+`);
+/* END NRS_WINDOWS_DEBT_V1 */
+
 addColumn('sale_items','sync_uuid','TEXT');
 addColumn('sale_items','is_cancelled','INTEGER NOT NULL DEFAULT 0');
 addColumn('sale_items','cancelled_at','TEXT');
@@ -1046,12 +1079,24 @@ async function api(req,res,url) {
    db.exec('BEGIN IMMEDIATE');
    try {
     const sale=db.prepare(
-     'SELECT id,total,store_id FROM sales WHERE id=? AND store_id=?'
+     'SELECT id,total,store_id,remaining_amount FROM sales WHERE id=? AND store_id=?'
     ).get(saleId,storeId);
 
     if (!sale) {
      db.exec('ROLLBACK');
      return send(res,404,{error:'الفاتورة غير موجودة في متجرك'});
+    }
+
+    // حماية الديون وسجل الدفعات من الحذف.
+    const paymentHistory=db.prepare(
+     'SELECT COUNT(*) AS count FROM sale_payments WHERE sale_id=? AND store_id=?'
+    ).get(saleId,storeId);
+
+    if (Number(sale.remaining_amount||0)>0 || Number(paymentHistory.count||0)>0) {
+     db.exec('ROLLBACK');
+     return send(res,409,{
+      error:'لا يمكن حذف هذه الفاتورة لأنها تحتوي على دين أو سجل دفعات. احتفظ بها لحماية الحسابات.'
+     });
     }
 
     // لا نحذف فاتورة دخلت في تقرير إغلاق سابق.
@@ -1196,7 +1241,21 @@ async function api(req,res,url) {
      });
     }
     total=Math.round(total*100)/100;
-    const sale=db.prepare('INSERT INTO sales(total,store_id) VALUES(?,?)').run(total,storeId);
+    
+    const customerName=String(data.customerName||data.customer_name||'').trim().slice(0,120);
+    const customerPhone=String(data.customerPhone||data.customer_phone||'').trim().slice(0,40);
+    const paidRaw = data.paidAmount ?? data.paid_amount ?? total;
+    const paidAmount = Math.round(Number(paidRaw)*100)/100;
+    if(!Number.isFinite(paidAmount) || paidAmount<0 || paidAmount>total)
+     throw new Error('المبلغ المدفوع يجب أن يكون بين صفر وإجمالي الفاتورة');
+    const remainingAmount=Math.round((total-paidAmount)*100)/100;
+    const sale=db.prepare(`
+      INSERT INTO sales(total,store_id,customer_name,customer_phone,status,
+                        paid_amount,remaining_amount,sync_uuid)
+      VALUES(?,?,?,?,'sold',?,?,?)
+    `).run(total,storeId,customerName,customerPhone,paidAmount,
+           remainingAmount,crypto.randomUUID());
+
     const saleId=Number(sale.lastInsertRowid);
     const ins=db.prepare(`INSERT INTO sale_items(sale_id,product_id,name,price,quantity,subtotal,store_id,unit,base_quantity)
       VALUES(?,?,?,?,?,?,?,?,?)`);
@@ -1207,10 +1266,79 @@ async function api(req,res,url) {
      if(!r.changes) throw new Error('تعذر تحديث المخزون');
     }
     db.exec('COMMIT');
-    return send(res,201,{ok:true,saleId,total});
+    return send(res,201,{ok:true,saleId,total,paidAmount,remainingAmount,customerName,customerPhone});
    } catch(e) { db.exec('ROLLBACK'); throw e; }
   } catch(e) { return send(res,400,{error:e.message}); }
  }
+
+
+ /* NRS_WINDOWS_DEBT_API_V1 */
+ if (p==='/api/debts' && req.method==='GET') {
+  const rows=db.prepare(`
+   SELECT * FROM sales
+   WHERE store_id=? AND status='sold' AND remaining_amount>0
+   ORDER BY created_at DESC,id DESC
+  `).all(storeId);
+  const payments=db.prepare(`
+   SELECT id,sale_id,amount,note,created_at
+   FROM sale_payments WHERE store_id=? ORDER BY id
+  `).all(storeId);
+  const bySale=new Map();
+  for(const payment of payments) {
+   if(!bySale.has(payment.sale_id)) bySale.set(payment.sale_id,[]);
+   bySale.get(payment.sale_id).push(payment);
+  }
+  for(const row of rows) row.payments=bySale.get(row.id)||[];
+  const summary=db.prepare(`
+   SELECT COUNT(*) AS invoices,COALESCE(SUM(remaining_amount),0) AS total
+   FROM sales WHERE store_id=? AND status='sold' AND remaining_amount>0
+  `).get(storeId);
+  return send(res,200,{ok:true,rows,summary});
+ }
+
+ const debtPaymentMatch=p.match(/^\/api\/sales\/(\d+)\/payments$/);
+ if(debtPaymentMatch && req.method==='POST') {
+  try {
+   const saleId=Number(debtPaymentMatch[1]);
+   const data=await bodyJSON(req);
+   const amount=Math.round(Number(data.amount)*100)/100;
+   const note=String(data.note||'').trim().slice(0,200);
+   if(!Number.isSafeInteger(saleId)||saleId<1)
+    return send(res,400,{error:'رقم الفاتورة غير صحيح'});
+   if(!Number.isFinite(amount)||amount<=0)
+    return send(res,400,{error:'أدخل مبلغ دفعة صحيحاً أكبر من صفر'});
+   db.exec('BEGIN IMMEDIATE');
+   try {
+    const sale=db.prepare(`
+     SELECT id,total,paid_amount,remaining_amount,status
+     FROM sales WHERE id=? AND store_id=?
+    `).get(saleId,storeId);
+    if(!sale) throw new Error('الفاتورة غير موجودة');
+    if(sale.status!=='sold') throw new Error('لا يمكن تسديد فاتورة ملغاة');
+    const remaining=Math.round(Number(sale.remaining_amount||0)*100)/100;
+    if(remaining<=0) throw new Error('هذه الفاتورة مدفوعة بالكامل');
+    if(amount>remaining) throw new Error('الدفعة أكبر من المبلغ المتبقي: '+remaining);
+    const paymentUuid=crypto.randomUUID();
+    db.prepare(`
+     INSERT INTO sale_payments(sale_id,store_id,payment_uuid,amount,note)
+     VALUES(?,?,?,?,?)
+    `).run(saleId,storeId,paymentUuid,amount,note);
+    const paid=Math.round((Number(sale.paid_amount||0)+amount)*100)/100;
+    const left=Math.round((remaining-amount)*100)/100;
+    db.prepare(`
+     UPDATE sales SET paid_amount=?,remaining_amount=? WHERE id=? AND store_id=?
+    `).run(paid,left,saleId,storeId);
+    db.exec('COMMIT');
+    return send(res,200,{ok:true,saleId,paidAmount:paid,remainingAmount:left});
+   } catch(e) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw e;
+   }
+  } catch(e) {
+   return send(res,400,{error:e.message||'تعذر تسجيل الدفعة'});
+  }
+ }
+ /* END NRS_WINDOWS_DEBT_API_V1 */
 
  if (p==='/api/recognize' && req.method==='POST') {
   const key=process.env.GEMINI_API_KEY;

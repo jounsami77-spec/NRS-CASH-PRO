@@ -610,6 +610,17 @@ html, body {
     <div id="dailyCloseStatus" class="status"></div>
   </div>
   <div class="section-head"><h2>🧾 سجل المبيعات</h2><button class="secondary" id="refreshSales">تحديث</button></div>
+
+    <!-- NRS_WINDOWS_DEBT_UI_V1 -->
+    <section class="panel" id="debtPanel" style="margin:12px 0;border:1px solid var(--line)">
+      <div class="section-head">
+        <h2>💰 متابعة ديون الزبائن</h2>
+        <button class="secondary" id="refreshDebts" type="button">تحديث</button>
+      </div>
+      <div id="debtSummary" class="status">جارٍ تحميل الديون...</div>
+      <div id="debts" class="list"></div>
+    </section>
+
     <div id="sales" class="list"></div>
   </div>
 </section>
@@ -1094,19 +1105,27 @@ $('addProduct').onclick=async()=>{
  }catch(e){msg('productStatus',e.message)}
 };
 
-function receiptHTML(saleId,items,total,date){
+function receiptHTML(saleId,items,total,date,payment={}){
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const rows=items.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.quantity} ${esc(unitLabel(x.unit||'piece'))}</td><td>${money(x.price)} دج / ${esc(unitLabel(x.unit||'piece'))}</td><td>${money(x.price*x.quantity)} دج</td></tr>`).join('');
+ const paid=Number.isFinite(Number(payment.paidAmount))?Number(payment.paidAmount):Number(total||0);
+ const remaining=Number.isFinite(Number(payment.remainingAmount))?Number(payment.remainingAmount):0;
+ const customer=String(payment.customerName||'').trim();
+ const phone=String(payment.customerPhone||'').trim();
  return `<h2>${esc(settings.shopName||'N.R.S. CASH PRO')}</h2>
  <p>${esc(settings.address||'')}</p><p>${esc(settings.phone||'')}</p><hr>
  <p>فاتورة رقم: ${esc(saleId)}</p><p>${esc(date||new Date().toLocaleString('ar-DZ'))}</p>
  <table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>${rows}</tbody></table>
  <div class="r-total">الإجمالي: ${money(total)} دج</div>
+ ${customer?`<p>الزبون: ${esc(customer)}</p>`:''}
+ ${phone?`<p>الهاتف: ${esc(phone)}</p>`:''}
+ <p>المدفوع: ${money(paid)} دج</p>
+ <p>المتبقي: ${money(remaining)} دج</p>
  <p class="r-footer">${esc(settings.footer||'شكراً لثقتكم بنا ❤️')}</p>`;
 }
 function printLastReceipt(){
  if(!lastSale)return;
- $('receipt').innerHTML=receiptHTML(lastSale.saleId,lastSale.items,lastSale.total,lastSale.date);
+ $('receipt').innerHTML=receiptHTML(lastSale.saleId,lastSale.items,lastSale.total,lastSale.date,lastSale);
  requestNativePrint();
 }
 $('printLast').onclick=printLastReceipt;
@@ -1132,14 +1151,40 @@ $('checkout').onclick=async()=>{
  $('checkout').disabled=true;
 
  try{
+
+  const estimatedTotal=Math.round(cart.reduce((sum,x)=>
+   sum+(Number(x.price)||0)*(Number(x.quantity)||0),0)*100)/100;
+  const customerName=window.prompt('اسم الزبون (اختياري):','');
+  if(customerName===null) return;
+  const customerPhone=window.prompt('رقم هاتف الزبون (اختياري):','');
+  if(customerPhone===null) return;
+  const paidText=window.prompt(
+   'إجمالي الفاتورة: '+money(estimatedTotal)+' دج\n'+
+   'أدخل المبلغ المدفوع الآن.\n'+
+   'اتركه فارغاً لتسجيل دفع كامل، واكتب 0 لتسجيل دين كامل.',
+   String(estimatedTotal)
+  );
+  if(paidText===null) return;
+  const paidAmount=paidText.trim()===''?estimatedTotal:
+   Number(paidText.trim().replace(',','.'));
+  if(!Number.isFinite(paidAmount)||paidAmount<0||paidAmount>estimatedTotal)
+   return msg('saleStatus','المبلغ المدفوع غير صحيح.');
   const r=await request('/api/sales',{
    method:'POST',
-   body:JSON.stringify({items:sold})
+   body:JSON.stringify({
+    items:sold,customerName:customerName.trim(),
+    customerPhone:customerPhone.trim(),paidAmount
+   })
   });
+
 
   lastSale={
    saleId:r.saleId,
    total:r.total,
+   paidAmount:r.paidAmount,
+   remainingAmount:r.remainingAmount,
+   customerName:r.customerName,
+   customerPhone:r.customerPhone,
    items:sold,
    date:new Date().toLocaleString('ar-DZ')
   };
@@ -1154,7 +1199,7 @@ $('checkout').onclick=async()=>{
 
   $('printLast').classList.remove('hidden');
   $('receipt').innerHTML=receiptHTML(
-   lastSale.saleId,lastSale.items,lastSale.total,lastSale.date
+   lastSale.saleId,lastSale.items,lastSale.total,lastSale.date,lastSale
   );
 
   // اطلب الطباعة فور تجهيز الفاتورة، قبل تحديث قوائم الشاشة.
@@ -1254,6 +1299,75 @@ async function loadDailySummary(){
  }
 }
 
+
+/* NRS_WINDOWS_DEBT_UI_V1 */
+async function loadDebts(){
+ const list=$('debts'),summary=$('debtSummary');
+ if(!list||!summary)return;
+ try{
+  const data=await request('/api/debts');
+  const rows=data.rows||[];
+  summary.textContent='عدد الفواتير غير المسددة: '+
+   Number(data.summary?.invoices||0)+' — إجمالي الديون: '+
+   money(data.summary?.total||0)+' دج';
+  list.innerHTML='';
+  if(!rows.length){
+   list.innerHTML='<div class="empty">لا توجد ديون مستحقة حالياً</div>';
+   return;
+  }
+  rows.forEach(s=>{
+   const card=document.createElement('div');
+   card.className='item';
+   card.style.cssText='display:block;padding:12px;margin:8px 0';
+   const title=document.createElement('strong');
+   title.textContent='فاتورة #'+s.id+' — '+(s.customer_name||'زبون بدون اسم');
+   const meta=document.createElement('div');
+   meta.className='item-meta';
+   meta.textContent=(s.customer_phone||'دون هاتف')+' · '+(s.created_at||'');
+   const amounts=document.createElement('div');
+   amounts.style.margin='8px 0';
+   amounts.textContent='الإجمالي: '+money(s.total)+' دج | المدفوع: '+
+    money(s.paid_amount)+' دج | المتبقي: '+money(s.remaining_amount)+' دج';
+   const pay=document.createElement('button');
+   pay.type='button';
+   pay.textContent='تسجيل دفعة';
+   pay.style.width='100%';
+   pay.onclick=async()=>{
+    const raw=window.prompt('المبلغ المتبقي: '+money(s.remaining_amount)+' دج\nأدخل مبلغ الدفعة:');
+    if(raw===null)return;
+    const amount=Number(raw.trim().replace(',','.'));
+    if(!Number.isFinite(amount)||amount<=0||amount>Number(s.remaining_amount))
+     return alert('مبلغ الدفعة غير صحيح أو أكبر من المتبقي.');
+    const note=window.prompt('ملاحظة الدفعة (اختياري):','');
+    if(note===null)return;
+    pay.disabled=true;
+    try{
+     await request('/api/sales/'+encodeURIComponent(s.id)+'/payments',{
+      method:'POST',body:JSON.stringify({amount,note})
+     });
+     alert('تم تسجيل الدفعة بنجاح.');
+     await loadDebts();
+     await loadSales();
+    }catch(e){alert('تعذر تسجيل الدفعة: '+e.message);}
+    finally{pay.disabled=false;}
+   };
+   card.append(title,meta,amounts,pay);
+   const history=Array.isArray(s.payments)?s.payments:[];
+   if(history.length){
+    const hist=document.createElement('div');
+    hist.style.cssText='font-size:12px;margin-top:8px';
+    hist.textContent='الدفعات السابقة: '+history.map(x=>
+     money(x.amount)+' دج ('+x.created_at+')'
+    ).join(' — ');
+    card.append(hist);
+   }
+   list.append(card);
+  });
+ }catch(e){summary.textContent='تعذر تحميل الديون: '+e.message;}
+}
+/* END NRS_WINDOWS_DEBT_UI_V1 */
+
+
 async function loadSales(){
  try{
   const rows=await request('/api/sales');
@@ -1306,7 +1420,10 @@ async function loadSales(){
      printBtn.style.cssText='width:100%;margin-top:6px';
      printBtn.onclick=()=>{
       if(!saleItems.length){alert('لا توجد تفاصيل منتجات محفوظة لهذه الفاتورة.');return;}
-      $('receipt').innerHTML=receiptHTML(s.id,saleItems,Number(s.total),s.created_at);
+      $('receipt').innerHTML=receiptHTML(s.id,saleItems,Number(s.total),s.created_at,{
+       paidAmount:s.paid_amount,remainingAmount:s.remaining_amount,
+       customerName:s.customer_name,customerPhone:s.customer_phone
+      });
       requestNativePrint();
      };
 
@@ -1355,9 +1472,11 @@ async function loadSales(){
    }
   }
   await loadDailySummary();
+  await loadDebts();
  }catch(e){$('sales').textContent=e.message}
 }
 $('refreshSales').onclick=loadSales;
+$('refreshDebts').onclick=loadDebts;
 $('refreshDaily').onclick=loadDailySummary;
 $('closeDailySales').onclick=async()=>{
  if(!confirm('هل تريد حفظ تقرير الفترة الحالية وبدء فترة مبيعات جديدة؟ لن تُحذف أي فاتورة.'))return;
