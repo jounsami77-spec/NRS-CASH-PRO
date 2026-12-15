@@ -118,6 +118,90 @@ addColumn('products','pack_size','REAL NOT NULL DEFAULT 1');
 addColumn('sale_items','unit',"TEXT NOT NULL DEFAULT 'piece'");
 addColumn('sale_items','base_quantity','REAL NOT NULL DEFAULT 0');
 
+/* NRS_WINDOWS_CLOUD_SYNC_SCHEMA_V1 */
+addColumn('products','sync_uuid','TEXT');
+addColumn('sales','customer_name',"TEXT NOT NULL DEFAULT ''");
+addColumn('sales','customer_phone',"TEXT NOT NULL DEFAULT ''");
+addColumn('sales','status',"TEXT NOT NULL DEFAULT 'sold'");
+addColumn('sales','sync_uuid','TEXT');
+addColumn('sale_items','sync_uuid','TEXT');
+addColumn('sale_items','is_cancelled','INTEGER NOT NULL DEFAULT 0');
+addColumn('sale_items','cancelled_at','TEXT');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS sync_outbox (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ event_uuid TEXT NOT NULL UNIQUE,
+ store_id INTEGER NOT NULL,
+ entity_type TEXT NOT NULL,
+ entity_uuid TEXT NOT NULL,
+ operation TEXT NOT NULL,
+ payload_json TEXT NOT NULL,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ synced_at TEXT,
+ attempts INTEGER NOT NULL DEFAULT 0,
+ last_error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sync_outbox_pending
+ ON sync_outbox(store_id,synced_at,id);
+
+CREATE TABLE IF NOT EXISTS sync_state (
+ store_id INTEGER PRIMARY KEY,
+ cloud_store_id TEXT,
+ device_id TEXT,
+ device_token TEXT,
+ cloud_url TEXT NOT NULL DEFAULT '',
+ pull_cursor INTEGER NOT NULL DEFAULT 0,
+ last_sync_at TEXT,
+ last_error TEXT,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sync_applied_events (
+ event_uuid TEXT NOT NULL,
+ store_id INTEGER NOT NULL,
+ server_seq INTEGER NOT NULL,
+ source_device_id TEXT,
+ entity_type TEXT NOT NULL,
+ entity_uuid TEXT NOT NULL,
+ operation TEXT NOT NULL,
+ applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(event_uuid,store_id)
+);
+`);
+
+const uuidBackfill = db.prepare(
+ "UPDATE products SET sync_uuid=? WHERE id=? AND (sync_uuid IS NULL OR sync_uuid='')"
+);
+for (const row of db.prepare(
+ "SELECT id FROM products WHERE sync_uuid IS NULL OR sync_uuid=''"
+).all()) uuidBackfill.run(crypto.randomUUID(), row.id);
+
+const saleUuidBackfill = db.prepare(
+ "UPDATE sales SET sync_uuid=? WHERE id=? AND (sync_uuid IS NULL OR sync_uuid='')"
+);
+for (const row of db.prepare(
+ "SELECT id FROM sales WHERE sync_uuid IS NULL OR sync_uuid=''"
+).all()) saleUuidBackfill.run(crypto.randomUUID(), row.id);
+
+const lineUuidBackfill = db.prepare(
+ "UPDATE sale_items SET sync_uuid=? WHERE id=? AND (sync_uuid IS NULL OR sync_uuid='')"
+);
+for (const row of db.prepare(
+ "SELECT id FROM sale_items WHERE sync_uuid IS NULL OR sync_uuid=''"
+).all()) lineUuidBackfill.run(crypto.randomUUID(), row.id);
+
+db.exec(`
+CREATE UNIQUE INDEX IF NOT EXISTS idx_products_sync_uuid
+ ON products(store_id,sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_sync_uuid
+ ON sales(store_id,sync_uuid);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sale_items_sync_uuid
+ ON sale_items(store_id,sync_uuid);
+`);
+/* END NRS_WINDOWS_CLOUD_SYNC_SCHEMA_V1 */
+
+
 db.exec(`
 CREATE INDEX IF NOT EXISTS idx_users_store_id ON users(store_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
@@ -149,17 +233,20 @@ if (/barcode\s+TEXT\s+UNIQUE/i.test(productSQL)) {
     brand TEXT NOT NULL DEFAULT '',
     purchase_price REAL NOT NULL DEFAULT 0,
     unit TEXT NOT NULL DEFAULT 'piece',
-    pack_size REAL NOT NULL DEFAULT 1
+    pack_size REAL NOT NULL DEFAULT 1,
+    sync_uuid TEXT
    );
    INSERT INTO products(
     id,name,barcode,price,stock,category,created_at,store_id,
-    brand,purchase_price,unit,pack_size
+    brand,purchase_price,unit,pack_size,sync_uuid
    )
    SELECT
     id,name,barcode,price,stock,category,created_at,store_id,
-    brand,purchase_price,unit,pack_size
+    brand,purchase_price,unit,pack_size,sync_uuid
    FROM products_legacy_migration;
    DROP TABLE products_legacy_migration;
+   CREATE UNIQUE INDEX idx_products_sync_uuid
+    ON products(store_id,sync_uuid);
    CREATE INDEX idx_products_store_id ON products(store_id);
    CREATE UNIQUE INDEX idx_products_store_barcode
     ON products(store_id,barcode) WHERE barcode IS NOT NULL AND barcode<>'';
@@ -189,6 +276,47 @@ if (process.env.NODE_ENV !== 'production' && db.prepare('SELECT COUNT(*) n FROM 
   ['عصير','9900000000004',80,20,'مشروبات']
  ]) add.run(...p);
 }
+
+
+/* NRS_WINDOWS_PRODUCT_SYNC_EVENTS_V1 */
+function nrsProductSyncUuid(productId, currentStoreId) {
+ const row = db.prepare(
+  'SELECT sync_uuid FROM products WHERE id=? AND store_id=?'
+ ).get(productId, currentStoreId);
+ return row?.sync_uuid || null;
+}
+
+function nrsEnqueueSyncEvent(currentStoreId, entityType, entityUuid,
+                             operation, payload, eventUuid) {
+ if (!Number.isSafeInteger(Number(currentStoreId)) ||
+     Number(currentStoreId) < 1)
+  throw new Error('Invalid store ID for sync event');
+
+ if (!['product','sale'].includes(entityType))
+  throw new Error('Unsupported sync entity type');
+
+ if (typeof entityUuid !== 'string' ||
+     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entityUuid))
+  throw new Error('Invalid sync entity UUID');
+
+ if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+  throw new Error('Invalid sync event payload');
+
+ db.prepare(`
+  INSERT INTO sync_outbox
+   (event_uuid,store_id,entity_type,entity_uuid,operation,payload_json,created_at)
+  VALUES(?,?,?,?,?,?,?)
+ `).run(
+  eventUuid || crypto.randomUUID(),
+  Number(currentStoreId),
+  entityType,
+  entityUuid,
+  operation,
+  JSON.stringify(payload),
+  new Date().toISOString()
+ );
+}
+/* END NRS_WINDOWS_PRODUCT_SYNC_EVENTS_V1 */
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const passwordHash = password => {
@@ -641,11 +769,34 @@ async function api(req,res,url) {
      barcode=`DZ${String(storeId).padStart(3,'0')}${String(nextId).padStart(8,'0')}`;
     }
    }
-   const result=db.prepare(`INSERT INTO products
-    (name,barcode,price,stock,category,store_id,purchase_price,unit,pack_size)
-    VALUES(?,?,?,?,?,?,?,?,?)`)
-    .run(name,barcode,price,stock,category,storeId,purchasePrice,unit,packSize);
-   return send(res,201,db.prepare('SELECT * FROM products WHERE id=? AND store_id=?').get(Number(result.lastInsertRowid),storeId));
+   db.exec('BEGIN IMMEDIATE');
+   try {
+    const syncUuid=crypto.randomUUID();
+    const result=db.prepare(`INSERT INTO products
+     (name,barcode,price,stock,category,store_id,purchase_price,unit,pack_size,sync_uuid)
+     VALUES(?,?,?,?,?,?,?,?,?,?)`)
+     .run(name,barcode,price,stock,category,storeId,purchasePrice,unit,packSize,syncUuid);
+
+    nrsEnqueueSyncEvent(storeId,'product',syncUuid,'create',{
+     sync_uuid:syncUuid,
+     name,
+     price,
+     initial_stock:stock,
+     pack_size:packSize,
+     barcode,
+     category,
+     purchase_price:purchasePrice,
+     unit
+    });
+
+    db.exec('COMMIT');
+    return send(res,201,db.prepare(
+     'SELECT * FROM products WHERE id=? AND store_id=?'
+    ).get(Number(result.lastInsertRowid),storeId));
+   } catch(e) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw e;
+   }
   } catch(e) {
    return send(res,400,{error:e.message.includes('UNIQUE')?'هذا الباركود مسجل في هذا المحل من قبل':e.message});
   }
@@ -688,15 +839,45 @@ async function api(req,res,url) {
     return send(res,400,{error:'هذا الباركود مستخدم لمنتج آخر في متجرك'});
    }
 
-   db.prepare(`UPDATE products
-      SET name=?, barcode=?, price=?, stock=?, category=?,
-          purchase_price=?, unit=?, pack_size=?
-      WHERE id=? AND store_id=?`)
-    .run(name,barcode,price,stock,category,purchasePrice,unit,packSize,id,storeId);
+   db.exec('BEGIN IMMEDIATE');
+   try {
+    const syncUuid=old.sync_uuid || crypto.randomUUID();
 
-   return send(res,200,db.prepare(
-    'SELECT * FROM products WHERE id=? AND store_id=?'
-   ).get(id,storeId));
+    db.prepare(`UPDATE products
+       SET name=?, barcode=?, price=?, stock=?, category=?,
+           purchase_price=?, unit=?, pack_size=?, sync_uuid=?
+       WHERE id=? AND store_id=?`)
+     .run(name,barcode,price,stock,category,purchasePrice,unit,packSize,
+          syncUuid,id,storeId);
+
+    nrsEnqueueSyncEvent(storeId,'product',syncUuid,'update',{
+     sync_uuid:syncUuid,
+     name,
+     price,
+     barcode,
+     category,
+     purchase_price:purchasePrice,
+     unit,
+     pack_size:packSize
+    });
+
+    const stockDelta=Math.round((stock-Number(old.stock))*1000)/1000;
+    if(stockDelta!==0) {
+     nrsEnqueueSyncEvent(storeId,'product',syncUuid,'stock.adjust',{
+      sync_uuid:syncUuid,
+      delta:stockDelta,
+      reason:'product_edit'
+     });
+    }
+
+    db.exec('COMMIT');
+    return send(res,200,db.prepare(
+     'SELECT * FROM products WHERE id=? AND store_id=?'
+    ).get(id,storeId));
+   } catch(e) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw e;
+   }
   } catch(e) {
    return send(res,400,{error:e.message.includes('UNIQUE')
     ? 'هذا الباركود مستخدم لمنتج آخر في متجرك' : e.message});
@@ -711,13 +892,26 @@ async function api(req,res,url) {
    db.exec('BEGIN IMMEDIATE');
 
    const existing = db.prepare(
-    'SELECT id FROM products WHERE id=? AND store_id=?'
+    'SELECT id,sync_uuid FROM products WHERE id=? AND store_id=?'
    ).get(id, storeId);
 
    if (!existing) {
     db.exec('ROLLBACK');
     return send(res,404,{error:'المنتج غير موجود في متجرك'});
    }
+
+   const syncUuid=existing.sync_uuid || crypto.randomUUID();
+
+   if(!existing.sync_uuid) {
+    db.prepare(
+     'UPDATE products SET sync_uuid=? WHERE id=? AND store_id=?'
+    ).run(syncUuid,id,storeId);
+   }
+
+   nrsEnqueueSyncEvent(storeId,'product',syncUuid,'delete',{
+    sync_uuid:syncUuid,
+    local_id:id
+   });
 
    // حفظ بنود الفواتير التاريخية وفصلها عن سجل المنتج المحذوف.
    db.prepare(

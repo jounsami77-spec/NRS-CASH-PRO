@@ -670,7 +670,7 @@ html, body {
 
 <script>
 const $=id=>document.getElementById(id);
-let products=[],cart=[],stream=null,detector=null,scanning=false,settings={},chosenTheme='green',lastSale=null;
+let products=[],cart=[],stream=null,detector=null,scanning=false,settings={},chosenTheme='blue',lastSale=null;
 let editingProductId = null;
 const themes={
  green:['#18a66a','#087b4b','#10221b'],
@@ -2048,6 +2048,166 @@ function requestNativePrint(){
   window.nrsRefreshCurrentPage = refreshCurrentPage;
 })();
 </script>
+
+
+<style id="nrs-blue-glass-design-v1">
+/* NRS_BLUE_GLASS_DESIGN_V1 */
+@media screen {
+:root {
+  --bg:#061225;
+  --panel:rgba(13,35,65,.70);
+  --panel2:rgba(20,53,91,.78);
+  --line:rgba(105,177,255,.25);
+  --accent:#3988ed;
+  --accent2:#205ab8;
+  --text:#f1f7ff;
+  --muted:#a9c5e7;
+  --danger:#c84d68;
+  --radius:20px;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 12% 5%,rgba(25,117,220,.30),transparent 38%),
+    radial-gradient(ellipse at 90% 35%,rgba(25,80,170,.22),transparent 42%),
+    linear-gradient(145deg,#061225,#091b35 55%,#061225) !important;
+  color:#f1f7ff;
+}
+
+header {
+  background:rgba(5,18,39,.78);
+  border-bottom:1px solid rgba(112,181,255,.25);
+  backdrop-filter:blur(22px);
+  -webkit-backdrop-filter:blur(22px);
+  box-shadow:0 8px 30px rgba(0,0,0,.18);
+}
+
+.logo {
+  background:linear-gradient(145deg,#55b5ff,#1753b4);
+  border:1px solid rgba(190,225,255,.4);
+  box-shadow:0 0 24px rgba(48,139,255,.35);
+}
+
+.live {
+  color:#a9dcff;
+  background:rgba(25,105,180,.25);
+  border:1px solid rgba(105,185,255,.25);
+}
+
+.hero {
+  background:linear-gradient(135deg,rgba(23,103,190,.55),rgba(10,31,62,.72));
+  border:1px solid rgba(117,190,255,.36);
+  box-shadow:0 14px 38px rgba(0,0,0,.20),inset 0 1px rgba(255,255,255,.09);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+}
+
+.eyebrow {color:#b9e2ff}
+.hero p {color:#d1e7ff}
+
+.panel,.stat,.item {
+  background:linear-gradient(145deg,rgba(21,54,91,.66),rgba(8,27,53,.72));
+  border:1px solid rgba(112,177,245,.23);
+  box-shadow:0 12px 30px rgba(0,0,0,.17),inset 0 1px rgba(255,255,255,.055);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+}
+
+.item {
+  background:rgba(14,39,70,.68);
+}
+
+.totalbox {
+  background:linear-gradient(120deg,rgba(24,102,190,.36),rgba(8,33,68,.76));
+  border:1px solid rgba(106,181,255,.42);
+  box-shadow:inset 0 1px rgba(255,255,255,.08);
+}
+
+.totalrow strong,.price {color:#9bd5ff}
+
+button {
+  background:linear-gradient(135deg,#398ff0,#1760bd);
+  border:1px solid rgba(174,218,255,.25);
+  box-shadow:0 5px 16px rgba(16,99,201,.20);
+}
+
+button.secondary {
+  background:rgba(36,78,125,.48);
+  border:1px solid rgba(117,183,255,.30);
+  color:#e7f3ff;
+  box-shadow:none;
+}
+
+button.danger {
+  background:linear-gradient(135deg,#a83d58,#72263e);
+}
+
+button:focus-visible,input:focus-visible,select:focus-visible {
+  outline:2px solid #76bdff;
+  outline-offset:2px;
+}
+
+input,select {
+  background:rgba(4,19,41,.72);
+  border:1px solid rgba(111,176,242,.28);
+  color:#f1f7ff;
+}
+
+input:focus,select:focus {
+  border-color:#58aaff;
+  box-shadow:0 0 0 3px rgba(56,145,240,.20);
+}
+
+input::placeholder {color:#829fbe}
+
+label,.muted,.subtitle,.small-note {color:#a9c5e7}
+
+.status {color:#9dd8ff}
+
+.bottomnav {
+  background:rgba(4,17,37,.88);
+  border-top:1px solid rgba(111,181,255,.25);
+  backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
+  box-shadow:0 -8px 30px rgba(0,0,0,.20);
+}
+
+.navbtn {color:#9bb8da}
+.navbtn.active {
+  background:rgba(40,123,211,.25);
+  color:#c6e6ff;
+  border:1px solid rgba(112,185,255,.25);
+}
+
+#dzLogin {
+  background:linear-gradient(145deg,rgba(20,57,100,.85),rgba(5,23,48,.90));
+  border:1px solid rgba(117,190,255,.35);
+  box-shadow:0 20px 55px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(22px);
+  -webkit-backdrop-filter:blur(22px);
+}
+
+#nrs-admin-return-v1 {
+  background:linear-gradient(135deg,#398ff0,#175bb3);
+  border:1px solid rgba(190,225,255,.35);
+  box-shadow:0 5px 20px rgba(25,105,210,.30);
+}
+
+#video {
+  border:1px solid rgba(110,180,255,.35);
+}
+
+.swatch.selected {
+  outline:2px solid #b9e2ff;
+}
+}
+
+@media (min-width:760px) {
+  main {max-width:1180px}
+  .panel,.stat {border-radius:21px}
+}
+/* END NRS_BLUE_GLASS_DESIGN_V1 */
+</style>
 
 </body>
 </html>

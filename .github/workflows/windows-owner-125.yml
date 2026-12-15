@@ -1,0 +1,39 @@
+name: NRS CASH PRO Windows Owner 1.2.5
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout approved branch
+        uses: actions/checkout@v4
+        with:
+          ref: windows-desktop-1.2.5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check application
+        run: npm run check
+
+      - name: Build Windows Owner EXE
+        run: npm run desktop:dist
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: NRS-CASH-PRO-Windows-Owner-1.2.5
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
