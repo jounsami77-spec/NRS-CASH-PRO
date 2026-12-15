@@ -53,13 +53,13 @@ main{max-width:900px;margin:auto;padding:14px;display:grid;gap:14px}
 .color-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:10px 0 18px}
 .swatch{height:46px;min-height:46px;padding:0;border:3px solid transparent;border-radius:14px}
 .swatch.selected{outline:2px solid var(--text);outline-offset:2px}
-.bottomnav{position:fixed;z-index:10;bottom:0;left:0;right:0;padding:8px 7px calc(8px + env(safe-area-inset-bottom));background:#07140fee;border-top:1px solid var(--line);backdrop-filter:blur(18px);display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.bottomnav{position:fixed;z-index:10;bottom:0;left:0;right:0;padding:8px 7px calc(8px + env(safe-area-inset-bottom));background:#07140fee;border-top:1px solid var(--line);backdrop-filter:blur(18px);display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .navbtn{background:transparent;color:var(--muted);padding:8px 2px 5px;min-height:56px;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px}
 .navbtn .ico{font-size:21px;line-height:1.2}.navbtn.active{background:#143c29;color:#b5f4ce}
 .small-note{font-size:12px;color:var(--muted);line-height:1.7}
 .hidden{display:none!important}
 #receipt{display:none}
-@media(min-width:760px){body{padding-bottom:20px}header{padding:16px 24px}main{padding:22px;grid-template-columns:1fr 1fr}.page.active{display:none}.page.active#page-cashier{display:grid;grid-template-columns:1fr;gap:14px;grid-column:1/-1}.page.active#page-cashier .hero,.page.active#page-cashier .stats{grid-column:1/-1}.page.active#page-products,.page.active#page-sales,.page.active#page-settings{grid-column:1/-1}.bottomnav{position:static;max-width:560px;margin:10px auto 0;border:1px solid var(--line);border-radius:18px;padding:5px}.navbtn{min-height:50px}body{display:flex;flex-direction:column}main{width:100%;flex:1}.panel{padding:18px}}
+@media(min-width:760px){body{padding-bottom:20px}header{padding:16px 24px}main{padding:22px;grid-template-columns:1fr 1fr}.page.active{display:none}.page.active#page-cashier{display:grid;grid-template-columns:1fr;gap:14px;grid-column:1/-1}.page.active#page-cashier .hero,.page.active#page-cashier .stats{grid-column:1/-1}.page.active#page-products,.page.active#page-sales,.page.active#page-debts,.page.active#page-settings{grid-column:1/-1}.bottomnav{position:static;max-width:560px;margin:10px auto 0;border:1px solid var(--line);border-radius:18px;padding:5px}.navbtn{min-height:50px}body{display:flex;flex-direction:column}main{width:100%;flex:1}.panel{padding:18px}}
 @media print{body{background:#fff!important;color:#000!important;padding:0!important}.app-shell,header,main,.bottomnav{display:none!important}#receipt{display:block!important;color:#000!important;background:#fff!important;padding:12px;font-family:Arial,sans-serif;direction:rtl}#receipt h2,#receipt p{color:#000!important;text-align:center}#receipt table{width:100%;border-collapse:collapse;margin:15px 0}#receipt th,#receipt td{border-bottom:1px solid #aaa;padding:7px 3px;text-align:right;font-size:12px}#receipt .r-total{font-weight:bold;font-size:18px;border-top:2px solid #000;padding-top:10px}#receipt .r-footer{white-space:pre-wrap;text-align:center;margin-top:20px}}
 
 #dzLogin{max-width:440px;margin:9vh auto;padding:22px;background:#10231a;border:1px solid #244332;border-radius:18px;color:#f4fff7}
@@ -516,6 +516,7 @@ html, body {
   <label>كلمة المرور</label><input id="dzPassword" type="password" autocomplete="current-password" required>
   <button type="submit">دخول إلى الكاشير</button>
  </form>
+ <button type="button" class="secondary" style="width:100%;margin-top:10px" onclick="location.href='/admin'">🛡️ دخول المدير العام وإدارة المتاجر</button>
  <p id="dzLoginStatus" class="login-error"></p>
  <p class="small-note">إذا انتهت التجربة أو تعذر الدخول، تواصل مع مدير النظام.</p>
 </section>
@@ -611,6 +612,14 @@ html, body {
   </div>
   <div class="section-head"><h2>🧾 سجل المبيعات</h2><button class="secondary" id="refreshSales">تحديث</button></div>
 
+
+
+    <div id="sales" class="list"></div>
+  </div>
+</section>
+
+<section class="page" id="page-debts">
+  <div class="panel">
     <!-- NRS_WINDOWS_DEBT_UI_V1 -->
     <section class="panel" id="debtPanel" style="margin:12px 0;border:1px solid var(--line)">
       <div class="section-head">
@@ -620,8 +629,6 @@ html, body {
       <div id="debtSummary" class="status">جارٍ تحميل الديون...</div>
       <div id="debts" class="list"></div>
     </section>
-
-    <div id="sales" class="list"></div>
   </div>
 </section>
 
@@ -673,6 +680,7 @@ html, body {
   <button class="navbtn active" data-page="cashier"><span class="ico">🛒</span><span>الكاشير</span></button>
   <button class="navbtn" data-page="products"><span class="ico">📦</span><span>المنتجات</span></button>
   <button class="navbtn" data-page="sales"><span class="ico">🧾</span><span>المبيعات</span></button>
+  <button class="navbtn" data-page="debts"><span class="ico">💰</span><span>الديون</span></button>
   <button class="navbtn" data-page="settings"><span class="ico">⚙️</span><span>الإعدادات</span></button>
 </nav>
 </div>
@@ -733,6 +741,7 @@ document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>{
  }
  if(page==='products')loadCatalog();
  if(page==='sales')loadSales();
+ if(page==='debts')loadDebts();
  window.scrollTo({top:0,behavior:'smooth'});
 }));
 document.querySelectorAll('.swatch').forEach(b=>b.addEventListener('click',()=>applyTheme(b.dataset.theme)));
