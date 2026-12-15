@@ -699,6 +699,94 @@ const themes={
  rose:['#e15c83','#aa3157','#2b1520']
 };
 const money=n=>(Number(n)||0).toLocaleString('fr-DZ',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+// NRS_WINDOWS_SALE_PRINT_FIX_V1
+const nrsIsWindowsDesktop =
+  /Electron/i.test(navigator.userAgent) &&
+  /Win/i.test(navigator.platform || '');
+
+const nrsOriginalPrompt = window.prompt.bind(window);
+
+async function nrsPrompt(message, defaultValue='') {
+  // Android and other environments keep their original prompt behavior.
+  if (!nrsIsWindowsDesktop) {
+    return nrsOriginalPrompt(message, defaultValue);
+  }
+
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.style.cssText =
+      'position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.78);' +
+      'display:flex;align-items:center;justify-content:center;padding:18px;';
+
+    const panel = document.createElement('div');
+    panel.style.cssText =
+      'width:min(100%,520px);background:#102744;color:#f1f7ff;' +
+      'border:1px solid #5796d5;border-radius:16px;padding:20px;' +
+      'box-shadow:0 15px 50px #0009;direction:rtl;';
+
+    const text = document.createElement('div');
+    text.textContent = String(message);
+    text.style.cssText =
+      'white-space:pre-wrap;line-height:1.8;font-weight:700;margin-bottom:14px;';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = String(defaultValue ?? '');
+    input.autocomplete = 'off';
+    input.style.cssText =
+      'width:100%;box-sizing:border-box;padding:13px;margin:0 0 16px;' +
+      'border-radius:10px;border:1px solid #5796d5;background:#07182c;' +
+      'color:white;font-size:16px;';
+
+    const actions = document.createElement('div');
+    actions.style.cssText =
+      'display:flex;gap:10px;justify-content:flex-start;';
+
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.textContent = 'موافق';
+
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'إلغاء';
+    cancel.style.background = '#475569';
+
+    let finished = false;
+    function finish(value) {
+      if (finished) return;
+      finished = true;
+      overlay.remove();
+      resolve(value);
+    }
+
+    ok.addEventListener('click', () => finish(input.value));
+    cancel.addEventListener('click', () => finish(null));
+
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        finish(input.value);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        finish(null);
+      }
+    });
+
+    overlay.addEventListener('click', event => {
+      if (event.target === overlay) finish(null);
+    });
+
+    actions.append(ok, cancel);
+    panel.append(text, input, actions);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    input.focus();
+    input.select();
+  });
+}
+
 let dzSubscriptionRedirecting = false;
 
 async function request(url,opts={}) {
@@ -785,14 +873,14 @@ $('saveSettings').onclick=async()=>{
 
 
 // DZVORA_BARCODE_LABELS_V1
-function printProductLabels(p){
+async function printProductLabels(p){
  const code=String(p.barcode||'').trim();
  if(!code){alert('هذا المنتج لا يملك باركود. افتح تعديل المنتج وأضف الكود أولاً.');return}
  if(typeof JsBarcode==='undefined'){
   alert('مكتبة إنشاء الباركود لم تُحمّل. تحقق من اتصال الإنترنت ثم أعد فتح الصفحة.');
   return;
  }
- const raw=prompt('كم ملصقًا تريد طباعته للمنتج: '+p.name+'؟','1');
+ const raw=await nrsPrompt('كم ملصقًا تريد طباعته للمنتج: '+p.name+'؟','1');
  if(raw===null)return;
  const count=Number(raw);
  if(!Number.isInteger(count)||count<1||count>100){
@@ -1148,7 +1236,7 @@ $('printCart').onclick=()=>{
 $('checkout').onclick=async()=>{
  if(!cart.length)return msg('saleStatus','السلة فارغة');
 
- const choice=window.prompt(
+ const choice=await nrsPrompt(
   'اختر طريقة إنهاء البيع:\n\n1 = تسجيل البيع دون طباعة\n2 = تسجيل البيع وطباعة الفاتورة\n\nإلغاء = الرجوع دون تسجيل'
  );
  if(choice===null)return;
@@ -1163,11 +1251,11 @@ $('checkout').onclick=async()=>{
 
   const estimatedTotal=Math.round(cart.reduce((sum,x)=>
    sum+(Number(x.price)||0)*(Number(x.quantity)||0),0)*100)/100;
-  const customerName=window.prompt('اسم الزبون (اختياري):','');
+  const customerName=await nrsPrompt('اسم الزبون (اختياري):','');
   if(customerName===null) return;
-  const customerPhone=window.prompt('رقم هاتف الزبون (اختياري):','');
+  const customerPhone=await nrsPrompt('رقم هاتف الزبون (اختياري):','');
   if(customerPhone===null) return;
-  const paidText=window.prompt(
+  const paidText=await nrsPrompt(
    'إجمالي الفاتورة: '+money(estimatedTotal)+' دج\n'+
    'أدخل المبلغ المدفوع الآن.\n'+
    'اتركه فارغاً لتسجيل دفع كامل، واكتب 0 لتسجيل دين كامل.',
@@ -1342,12 +1430,12 @@ async function loadDebts(){
    pay.textContent='تسجيل دفعة';
    pay.style.width='100%';
    pay.onclick=async()=>{
-    const raw=window.prompt('المبلغ المتبقي: '+money(s.remaining_amount)+' دج\nأدخل مبلغ الدفعة:');
+    const raw=await nrsPrompt('المبلغ المتبقي: '+money(s.remaining_amount)+' دج\nأدخل مبلغ الدفعة:');
     if(raw===null)return;
     const amount=Number(raw.trim().replace(',','.'));
     if(!Number.isFinite(amount)||amount<=0||amount>Number(s.remaining_amount))
      return alert('مبلغ الدفعة غير صحيح أو أكبر من المتبقي.');
-    const note=window.prompt('ملاحظة الدفعة (اختياري):','');
+    const note=await nrsPrompt('ملاحظة الدفعة (اختياري):','');
     if(note===null)return;
     pay.disabled=true;
     try{
@@ -1975,6 +2063,12 @@ $('dzLoginForm').onsubmit=async e=>{
 <script>
 // NRS_DIRECT_NATIVE_PRINT_V1
 function requestNativePrint(){
+  if (nrsIsWindowsDesktop &&
+      (document.body.classList.contains('printing-labels') ||
+       document.body.classList.contains('dz-print-inventory'))) {
+    window.print();
+    return;
+  }
   /* NRS_IN_APP_INVOICE_PREVIEW_V1 */
   const receipt = document.getElementById('receipt');
   if (!receipt || !receipt.innerHTML.trim()) {
@@ -2008,6 +2102,9 @@ function requestNativePrint(){
     overlay.querySelector('#nrs-preview-print').addEventListener('click', function(){
       if (window.AndroidPrinter && typeof window.AndroidPrinter.printPage === 'function') {
         window.AndroidPrinter.printPage();
+      } else if (nrsIsWindowsDesktop) {
+        overlay.style.display = 'none';
+        window.print();
       } else {
         alert('جسر الطباعة في Android غير متاح في هذه النسخة.');
       }
