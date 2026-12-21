@@ -18,8 +18,8 @@
     "electron-builder": "26.0.12"
   },
   "build": {
-    "appId": "dz.nrs.cashpro.desktop",
-    "productName": "N.R.S. CASH PRO",
+    "appId": "dz.nrs.cashpro.desktop.test",
+    "productName": "N.R.S. CASH PRO TEST",
     "asar": true,
     "directories": {
       "output": "release"
@@ -41,7 +41,8 @@
           ]
         }
       ],
-      "artifactName": "NRS-CASH-PRO-Windows-1.2.5-${arch}.${ext}"
+      "artifactName": "NRS-CASH-PRO-TEST-Windows-1.2.5-${arch}.${ext}",
+      "icon": "build/nrs-cash-pro-test.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -49,7 +50,9 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "N.R.S. CASH PRO"
+      "shortcutName": "N.R.S. CASH PRO TEST",
+      "installerIcon": "build/nrs-cash-pro-test.ico",
+      "uninstallerIcon": "build/nrs-cash-pro-test.ico"
     },
     "extraMetadata": {
       "version": "1.2.5"

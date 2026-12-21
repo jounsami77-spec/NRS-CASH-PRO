@@ -1196,18 +1196,34 @@ async function api(req,res,url) {
    const data=await bodyJSON(req);
    if(!Array.isArray(data.items)||!data.items.length||data.items.length>100)
     return send(res,400,{error:'السلة فارغة أو تحتوي عددًا كبيرًا من المنتجات'});
+   /* NRS_WINDOWS_DIRECT_PRICE_SALE_V1 */
    const items=data.items.map(x=>({
-    id:Number(x.id),
+    id:x.directPrice===true?null:Number(x.id),
+    directPrice:x.directPrice===true,
+    name:String(x.name||'بيع مباشر').trim().slice(0,120),
+    price:Math.round(Number(x.price)*100)/100,
     quantity:Math.round(Number(x.quantity)*1000)/1000,
     saleUnit:String(x.saleUnit||x.unit||'')
    }));
-   if(items.some(x=>!Number.isSafeInteger(x.id)||x.id<1||!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>100000))
-    return send(res,400,{error:'تحقق من المنتجات والكميات'});
+   if(items.some(x=>x.directPrice
+    ?(!Number.isFinite(x.price)||x.price<=0||x.price>1000000000||x.quantity!==1)
+    :(!Number.isSafeInteger(x.id)||x.id<1||!Number.isFinite(x.quantity)||x.quantity<=0||x.quantity>100000)))
+    return send(res,400,{error:'تحقق من المنتجات والكميات والأسعار'});
    db.exec('BEGIN IMMEDIATE');
    try {
     const saleItems=[];
     let total=0;
     for(const x of items) {
+     if(x.directPrice) {
+      const subtotal=Math.round(x.price*x.quantity*100)/100;
+      total+=subtotal;
+      saleItems.push({
+       id:null,name:x.name||'بيع مباشر',quantity:x.quantity,subtotal,
+       unit:'piece',price:x.price,stockUnits:0,directPrice:true
+      });
+      continue;
+     }
+
      const product=db.prepare('SELECT * FROM products WHERE id=? AND store_id=?').get(x.id,storeId);
      if(!product) throw new Error('أحد المنتجات غير موجود في هذا المحل');
 
@@ -1262,6 +1278,7 @@ async function api(req,res,url) {
     const upd=db.prepare('UPDATE products SET stock=stock-? WHERE id=? AND store_id=? AND stock>=?');
     for(const x of saleItems) {
      ins.run(saleId,x.id,x.name,x.price,x.quantity,x.subtotal,storeId,x.unit||'piece',x.stockUnits);
+     if(x.id===null) continue;
      const r=upd.run(x.stockUnits,x.id,storeId,x.stockUnits);
      if(!r.changes) throw new Error('تعذر تحديث المخزون');
     }

@@ -60,12 +60,12 @@ async function showFirstAdminCredentials() {
   });
 }
 
-app.setName('N.R.S. CASH PRO');
+app.setName('N.R.S. CASH PRO TEST');
 
 // Set the persistent user data directory before Electron becomes ready.
 app.setPath(
   'userData',
-  path.join(app.getPath('appData'), 'NRS CASH PRO')
+  path.join(app.getPath('appData'), 'NRS CASH PRO TEST')
 );
 
 const hasLock = app.requestSingleInstanceLock();
@@ -161,7 +161,7 @@ if (!hasLock) {
       show: false,
       autoHideMenuBar: true,
       backgroundColor: '#07130f',
-      title: 'N.R.S. CASH PRO',
+      title: 'N.R.S. CASH PRO TEST',
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,

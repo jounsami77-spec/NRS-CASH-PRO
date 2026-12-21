@@ -2558,7 +2558,288 @@ label,.muted,.subtitle,.small-note {color:#a9c5e7}
  .swatch.selected {outline:3px solid var(--accent) !important}
 }
 
+
+
+/* NRS_WINDOWS_FIXED_CASHIER_LAYOUT_V1 */
+@media (min-width: 760px) {
+  html, body {
+    min-height: 100%;
+  }
+
+  main {
+    min-height: 0;
+  }
+
+  #page-cashier {
+    height: calc(100vh - 112px);
+    min-height: 460px;
+    max-height: calc(100vh - 112px);
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  #page-cashier > .hero,
+  #page-cashier > .stats,
+  #page-cashier > .panel:nth-of-type(3) {
+    display: none !important;
+  }
+
+  /* شريط البحث والباركود ثابت في الأعلى */
+  #page-cashier > .panel:nth-of-type(1) {
+    min-height: 0;
+    padding: 12px 16px;
+    overflow: hidden;
+  }
+
+  #page-cashier > .panel:nth-of-type(1) .section-head {
+    margin-bottom: 8px;
+  }
+
+  #page-cashier > .panel:nth-of-type(1) .actions,
+  #page-cashier > .panel:nth-of-type(1) #cameraSelect,
+  #page-cashier > .panel:nth-of-type(1) #video,
+  #page-cashier > .panel:nth-of-type(1) #scanStatus {
+    display: none !important;
+  }
+
+  #page-cashier #search {
+    width: 100%;
+    min-height: 48px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  /* لوحة السلة */
+  #page-cashier > .panel:nth-of-type(2) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 14px;
+  }
+
+  #page-cashier > .panel:nth-of-type(2) > .section-head {
+    flex: 0 0 auto;
+    margin-bottom: 10px;
+  }
+
+  /* التمرير داخل قائمة المنتجات فقط */
+  #page-cashier #cartItems {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: start;
+    gap: 9px;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 3px 4px 10px 2px;
+  }
+
+  #page-cashier #cartItems > .item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    min-width: 0;
+    margin: 0;
+    padding: 12px;
+    border-radius: 13px;
+  }
+
+  #page-cashier #cartItems .item-main {
+    width: 100%;
+    min-width: 0;
+  }
+
+  #page-cashier #cartItems .item-name {
+    font-size: 16px;
+    font-weight: 850;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  #page-cashier #cartItems .item-meta {
+    margin-top: 5px;
+    font-size: 14px;
+    font-weight: 750;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #page-cashier #cartItems .item-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #page-cashier #cartItems .item-actions input[type="number"] {
+    min-height: 42px;
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  /* الإجمالي وأزرار الفاتورة ثابتة أسفل السلة */
+  #page-cashier .totalbox,
+  #page-cashier #checkout,
+  #page-cashier #printCart,
+  #page-cashier #printLast,
+  #page-cashier #saleStatus {
+    flex: 0 0 auto;
+  }
+
+  #page-cashier .totalbox {
+    margin-top: 8px;
+    padding: 13px 16px;
+    border-radius: 14px;
+  }
+
+  #page-cashier .totalrow {
+    font-size: 17px;
+  }
+
+  #page-cashier .totalrow strong {
+    font-size: 23px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #page-cashier #checkout {
+    margin-top: 9px;
+    min-height: 54px;
+    font-size: 17px;
+    font-weight: 900;
+  }
+}
+/* END NRS_WINDOWS_FIXED_CASHIER_LAYOUT_V1 */
+
 </style>
+
+
+<!-- NRS_WINDOWS_QUICK_PRICE_SHORTCUTS_V1 -->
+<script>
+(function () {
+  'use strict';
+
+  if (!nrsIsWindowsDesktop) return;
+
+  function cashierActive() {
+    return document.getElementById('page-cashier')
+      ?.classList.contains('active');
+  }
+
+  // إظهار دليل الاختصارات
+  const search = document.getElementById('search');
+  if (search && search.parentNode) {
+    const hint = document.createElement('div');
+    hint.id = 'nrsWindowsShortcutsHint';
+    hint.style.cssText =
+      'font-size:12px;line-height:2;color:#a9c5e7;margin-top:10px';
+    hint.textContent =
+      'اختصارات: 1 السعر المباشر | F2 البحث | F4 تفريغ السلة | F8 حفظ البيع | F9 طباعة آخر فاتورة';
+    search.parentNode.appendChild(hint);
+  }
+
+  async function directPrice() {
+    const answer = await nrsPrompt(
+      '⚡ البيع بسعر مباشر\n\nأدخل سعر المنتج بالدينار ثم اضغط Enter:',
+      ''
+    );
+
+    if (answer === null) return;
+
+    const raw = String(answer).trim().replace(/\s/g, '').replace(',', '.');
+    const amount = Number(raw);
+
+    if (!raw || !Number.isFinite(amount) ||
+        amount <= 0 || amount > 1000000000) {
+      msg('saleStatus', 'السعر غير صحيح. أدخل مبلغاً أكبر من صفر.');
+      return;
+    }
+
+    const price = Math.round(amount * 100) / 100;
+
+    cart.push({
+      id: null,
+      name: 'بيع مباشر',
+      basePrice: price,
+      price: price,
+      quantity: 1,
+      unit: 'piece',
+      saleUnit: 'piece',
+      packSize: 1,
+      canSellCarton: false,
+      directPrice: true
+    });
+
+    renderCart();
+    msg('saleStatus',
+      '✓ تمت إضافة بيع مباشر بقيمة ' + money(price) + ' دج');
+  }
+
+  document.addEventListener('keydown', async function (e) {
+    if (!cashierActive()) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+    const target = e.target;
+    if (target && target.isContentEditable) return;
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || '')) return;
+
+    if (e.key === '1' || e.code === 'Numpad1') {
+      e.preventDefault();
+      e.stopPropagation();
+      await directPrice();
+      return;
+    }
+
+    if (e.key === 'F2') {
+      e.preventDefault();
+      const field = document.getElementById('search');
+      field.focus();
+      field.select();
+      return;
+    }
+
+    if (e.key === 'F4') {
+      e.preventDefault();
+      if (cart.length &&
+          window.confirm('هل تريد تفريغ سلة الفاتورة الحالية؟')) {
+        cart = [];
+        renderCart();
+        msg('saleStatus', 'تم تفريغ السلة');
+      }
+      return;
+    }
+
+    if (e.key === 'F8') {
+      e.preventDefault();
+      document.getElementById('checkout').click();
+      return;
+    }
+
+    if (e.key === 'F9') {
+      e.preventDefault();
+      if (lastSale) {
+        printLastReceipt();
+      } else {
+        msg('saleStatus', 'لا توجد فاتورة محفوظة للطباعة.');
+      }
+    }
+  }, true);
+})();
+</script>
+<!-- END NRS_WINDOWS_QUICK_PRICE_SHORTCUTS_V1 -->
 
 </body>
 </html>
