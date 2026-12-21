@@ -496,6 +496,10 @@ html, body {
 #nrsPullRefreshIndicator.busy { opacity: .9; }
 /* END NRS_PRO_REFRESH_AND_DAILY_CLOSE_V1 */
 
+
+
+
+
 </style>
 <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
@@ -2724,6 +2728,351 @@ label,.muted,.subtitle,.small-note {color:#a9c5e7}
 }
 /* END NRS_WINDOWS_FIXED_CASHIER_LAYOUT_V1 */
 
+
+
+/* NRS_CASHIER_PRO_MOBILE_LAYOUT_V2 */
+@media (max-width: 759px) {
+  #page-cashier {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* قائمة الفاتورة */
+  #page-cashier > .panel:nth-of-type(2) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-height: calc(100dvh - 165px);
+    overflow: hidden;
+  }
+
+  #page-cashier #cartItems {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 9px;
+    flex: 1 1 auto;
+    min-height: 110px;
+    max-height: 42dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 5px 3px 12px;
+  }
+
+  #page-cashier #cartItems > .item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 12px;
+    border-radius: 14px;
+  }
+
+  #page-cashier #cartItems .item-name {
+    font-size: 15px;
+    font-weight: 850;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  #page-cashier #cartItems .item-meta {
+    font-size: 14px;
+    font-weight: 750;
+    line-height: 1.7;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  #page-cashier #cartItems .item-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  #page-cashier #cartItems input[type="number"] {
+    min-height: 42px;
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  /* إبقاء الإجمالي وأزرار البيع خارج تمرير المنتجات */
+  #page-cashier > .panel:nth-of-type(2) > .totalbox,
+  #page-cashier > .panel:nth-of-type(2) > #checkout,
+  #page-cashier > .panel:nth-of-type(2) > #printCart,
+  #page-cashier > .panel:nth-of-type(2) > #printLast,
+  #page-cashier > .panel:nth-of-type(2) > #saleStatus {
+    flex: 0 0 auto;
+  }
+
+  #page-cashier .totalbox {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    margin-top: 8px;
+    padding: 12px;
+  }
+
+  #page-cashier .totalrow strong {
+    font-size: 23px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #page-cashier #checkout {
+    min-height: 52px;
+    font-size: 16px;
+    font-weight: 900;
+  }
+
+  /* بطاقات نتائج البحث */
+  #page-cashier #products {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  #page-cashier #products > .item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    padding: 13px;
+    border-radius: 14px;
+  }
+
+  #page-cashier #products .item-name {
+    font-size: 16px;
+    font-weight: 850;
+  }
+
+  #page-cashier #products .item .price {
+    font-size: 16px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent, #65baff);
+  }
+
+  #page-cashier #products .item > button {
+    min-width: 50px;
+    min-height: 46px;
+    font-size: 22px;
+  }
+}
+/* END NRS_CASHIER_PRO_MOBILE_LAYOUT_V2 */
+
+
+
+/* NRS_CASHIER_PRO_LAYOUT_V3 */
+
+/* الكمبيوتر: السلة يميناً والمنتجات يساراً */
+@media (min-width: 760px) {
+  #page-cashier {
+    display: grid !important;
+    grid-template-columns: minmax(320px, .85fr) minmax(0, 1.35fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "search search"
+      "cart products";
+    height: calc(100vh - 112px);
+    min-height: 460px;
+    max-height: calc(100vh - 112px);
+    overflow: hidden;
+    gap: 12px;
+  }
+
+  #page-cashier > .hero,
+  #page-cashier > .stats {
+    display: none !important;
+  }
+
+  #page-cashier > .panel:nth-of-type(1) {
+    grid-area: search;
+    min-width: 0;
+    margin: 0;
+  }
+
+  #page-cashier > .panel:nth-of-type(2) {
+    grid-area: cart;
+    display: flex !important;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    margin: 0;
+  }
+
+  #page-cashier > .panel:nth-of-type(3) {
+    grid-area: products;
+    display: flex !important;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    margin: 0;
+  }
+
+  #page-cashier > .panel:nth-of-type(3) > .section-head {
+    flex: 0 0 auto;
+  }
+
+  #page-cashier #products {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    align-content: start;
+    align-items: start;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 5px 4px 12px;
+  }
+
+  #page-cashier #cartItems {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+
+/* الهاتف: البحث ثم المنتجات ثم السلة والإجمالي في الأسفل */
+@media (max-width: 759px) {
+  #page-cashier {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(70px, 1fr) minmax(190px, 42%);
+    grid-template-areas:
+      "search"
+      "products"
+      "cart";
+    height: calc(100dvh - 175px);
+    min-height: 400px;
+    max-height: calc(100dvh - 175px);
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
+    gap: 8px;
+  }
+
+  #page-cashier > .hero,
+  #page-cashier > .stats {
+    display: none !important;
+  }
+
+  #page-cashier > .panel:nth-of-type(1) {
+    grid-area: search;
+    min-width: 0;
+    margin: 0;
+    overflow: auto;
+  }
+
+  #page-cashier > .panel:nth-of-type(3) {
+    grid-area: products;
+    display: flex !important;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  #page-cashier > .panel:nth-of-type(3) > .section-head {
+    flex: 0 0 auto;
+  }
+
+  #page-cashier #products {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 5px 3px 12px;
+  }
+
+  #page-cashier #products > .item {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  #page-cashier #products .item .price {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #page-cashier > .panel:nth-of-type(2) {
+    grid-area: cart;
+    display: flex !important;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  #page-cashier #cartItems {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  #page-cashier > .panel:nth-of-type(2) > .totalbox,
+  #page-cashier > .panel:nth-of-type(2) > #checkout,
+  #page-cashier > .panel:nth-of-type(2) > #printCart,
+  #page-cashier > .panel:nth-of-type(2) > #printLast,
+  #page-cashier > .panel:nth-of-type(2) > #saleStatus {
+    flex: 0 0 auto;
+  }
+
+  #page-cashier .totalbox {
+    position: relative;
+    bottom: auto;
+    z-index: 4;
+    margin-top: 5px;
+    padding: 8px 12px;
+  }
+
+  #page-cashier .totalrow strong {
+    font-size: 23px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #page-cashier #checkout {
+    min-height: 46px;
+    font-size: 16px;
+    font-weight: 900;
+  }
+
+  #page-cashier #saleStatus {
+    max-height: 28px;
+    overflow: auto;
+  }
+}
+
+/* END NRS_CASHIER_PRO_LAYOUT_V3 */
 </style>
 
 
